@@ -59,14 +59,17 @@ Context:
             {% with function = all_members["__init__"] %}
               {%+ filter highlight(language="python", inline=True) %}
                 {{ class_name -}}
-                {%- with obj = function -%}
+                {%- with obj = class if class.is_generic else function -%}
                   {%- include "type_parameters.html.jinja" with context -%}
                 {%- endwith -%}
                 {%- include "signature.html.jinja" with context -%}
               {% endfilter %}
             {% endwith %}
+          {% elif class.is_generic and config.show_signature_type_parameters %}
+            {%+ filter highlight(language="python", inline=True) -%}
+              {{ class_name }}{% include "type_parameters.html.jinja" with context %}
+            {%- endfilter %}
           {% else %}
-            {# TODO: Maybe render type parameters here. #}
             <code>{{ class_name }}</code>
           {% endif %}
         {% endblock heading %}
@@ -90,29 +93,30 @@ Context:
         Overloads of the `__init__` method are rendered if `merge_init_into_class` is enabled.
         The actual `__init__` method signature is only rendered if `separate_signature` is also enabled.
 
-        If the class is generic, but the `__init__` method isn't or `merge_init_into_class` is disabled,
-        the class signature is rendered if `separate_signature` and `show_signature_type_parameters` are enabled.
-
-        If the `__init__` method or any overloads are generic, they are rendered as methods if
-        `merge_init_into_class`, `separate_signature` and `show_signature_type_parameters` are enabled.
+        Generic class type parameters are included in the merged signatures, or rendered separately
+        if there is no merged constructor and both `separate_signature` and `show_signature_type_parameters` are enabled.
         -#}
         {% if config.merge_init_into_class and "__init__" in all_members %}
           {% with function = all_members["__init__"] %}
             {% if function.overloads and config.show_overloads %}
               <div class="doc-overloads">
                 {% for overload in function.overloads %}
-                  {% filter format_signature(overload, config.line_length, annotations=True, crossrefs=config.signature_crossrefs) %}
+                  {% filter format_signature(overload, config.line_length, annotations=True, crossrefs=config.signature_crossrefs, klass=class) %}
                     {{ class.name }}
                   {% endfilter %}
                 {% endfor %}
               </div>
             {% endif %}
             {% if config.separate_signature and not (config.show_overloads and function.overloads and config.overloads_only) %}
-              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs) %}
+              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
                 {{ class.name }}
               {% endfilter %}
             {% endif %}
           {% endwith %}
+        {% elif config.separate_signature and class.is_generic and config.show_signature_type_parameters %}
+          {% filter format_signature(none, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+            {{ class.name }}
+          {% endfilter %}
         {% endif %}
       {% endblock signature %}
 

@@ -52,9 +52,15 @@ Context:
           {% elif config.merge_init_into_class and "__init__" in class.all_members %}
             {% with function = class.all_members["__init__"] %}
               {%+ filter highlight(language="python", inline=True) %}
-                {{ class_name }}{% include "signature.html.jinja" with context %}
+                {{ class_name -}}
+                {%- include "type_parameters.html.jinja" with context -%}
+                {%- include "signature.html.jinja" with context -%}
               {% endfilter %}
             {% endwith %}
+          {% elif class.is_generic and config.show_signature_type_parameters %}
+            {%+ filter highlight(language="python", inline=True) -%}
+              {{ class_name }}{% include "type_parameters.html.jinja" with context %}
+            {%- endfilter %}
           {% else %}
             <code>{{ class_name }}</code>
           {% endif %}
@@ -77,13 +83,17 @@ Context:
 
         This block renders the signature for the class.
         -#}
-        {% if config.separate_signature and config.merge_init_into_class %}
-          {% if "__init__" in class.all_members %}
+        {% if config.separate_signature %}
+          {% if config.merge_init_into_class and "__init__" in class.all_members %}
             {% with function = class.all_members["__init__"] %}
-              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs) %}
+              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
                 {{ class.name }}
               {% endfilter %}
             {% endwith %}
+          {% elif class.is_generic and config.show_signature_type_parameters %}
+            {% filter format_signature(none, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+              {{ class.name }}
+            {% endfilter %}
           {% endif %}
         {% endif %}
       {% endblock signature %}
