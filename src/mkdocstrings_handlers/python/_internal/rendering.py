@@ -157,21 +157,23 @@ def _format_signature(name: Markup, signature: str, line_length: int) -> str:
 def do_format_signature(
     context: Context,
     callable_path: Markup,
-    function: Function,
+    function: Function | None,
     line_length: int,
     *,
     annotations: bool | None = None,
     crossrefs: bool = False,  # noqa: ARG001
+    klass: Class | None = None,
 ) -> str:
     """Format a signature.
 
     Parameters:
         context: Jinja context, passed automatically.
         callable_path: The path of the callable we render the signature of.
-        function: The function we render the signature of.
+        function: The function we render the signature of, if any.
         line_length: The line length.
         annotations: Whether to show type annotations.
         crossrefs: Whether to cross-reference types in the signature.
+        klass: The class whose type parameters to show instead of the constructor's.
 
     Returns:
         The same code, formatted.
@@ -186,10 +188,13 @@ def do_format_signature(
         new_context = dict(context.parent)
         new_context["config"] = replace(new_context["config"], show_signature_annotations=annotations)
 
-    signature = type_params_template.render(context.parent, obj=function, signature=True)
-    signature += signature_template.render(new_context, function=function, signature=True)
-
-    signature = _format_signature(callable_path, signature, line_length)
+    obj = klass if klass is not None and klass.is_generic else function
+    signature = type_params_template.render(context.parent, obj=obj, signature=True)
+    if function is None:
+        signature = str(callable_path).strip() + signature
+    else:
+        signature += signature_template.render(new_context, function=function, signature=True)
+        signature = _format_signature(callable_path, signature, line_length)
     signature = str(
         env.filters["highlight"](
             Markup.escape(signature),
