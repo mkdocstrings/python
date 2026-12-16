@@ -266,6 +266,8 @@ like a signature, and the `__init__` method docstring is appended to the class' 
 This option is well used in combination with the `ignore_init_summary` [docstring option][docstring_options],
 to discard the first line of the `__init__` docstring which is not often useful.
 
+When [signature type parameters][show_signature_type_parameters] are enabled, a merged signature shows the type parameters declared by `__init__`. To show class and constructor type parameters separately, set `merge_init_into_class: false`.
+
 ```yaml title="in mkdocs.yml (global configuration)"
 plugins:
 - mkdocstrings:

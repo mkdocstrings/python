@@ -59,7 +59,7 @@ Context:
             {% with function = all_members["__init__"] %}
               {%+ filter highlight(language="python", inline=True) %}
                 {{ class_name -}}
-                {%- with obj = class if class.is_generic else function -%}
+                {%- with obj = function -%}
                   {%- include "type_parameters.html.jinja" with context -%}
                 {%- endwith -%}
                 {%- include "signature.html.jinja" with context -%}
@@ -93,28 +93,30 @@ Context:
         Overloads of the `__init__` method are rendered if `merge_init_into_class` is enabled.
         The actual `__init__` method signature is only rendered if `separate_signature` is also enabled.
 
-        Generic class type parameters are included in the merged signatures, or rendered separately
-        if there is no merged constructor and both `separate_signature` and `show_signature_type_parameters` are enabled.
+        Type parameters belong to the object whose signature is rendered.
+        Merged constructors and their overloads use their own type parameters.
+        Class type parameters are rendered if there is no merged constructor and both
+        `separate_signature` and `show_signature_type_parameters` are enabled.
         -#}
         {% if config.merge_init_into_class and "__init__" in all_members %}
           {% with function = all_members["__init__"] %}
             {% if function.overloads and config.show_overloads %}
               <div class="doc-overloads">
                 {% for overload in function.overloads %}
-                  {% filter format_signature(overload, config.line_length, annotations=True, crossrefs=config.signature_crossrefs, klass=class) %}
+                  {% filter format_signature(overload, config.line_length, annotations=True, crossrefs=config.signature_crossrefs) %}
                     {{ class.name }}
                   {% endfilter %}
                 {% endfor %}
               </div>
             {% endif %}
             {% if config.separate_signature and not (config.show_overloads and function.overloads and config.overloads_only) %}
-              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs) %}
                 {{ class.name }}
               {% endfilter %}
             {% endif %}
           {% endwith %}
         {% elif config.separate_signature and class.is_generic and config.show_signature_type_parameters %}
-          {% filter format_signature(none, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+          {% filter format_signature(class, config.line_length, crossrefs=config.signature_crossrefs) %}
             {{ class.name }}
           {% endfilter %}
         {% endif %}

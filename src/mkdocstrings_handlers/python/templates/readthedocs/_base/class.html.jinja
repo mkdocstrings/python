@@ -53,7 +53,9 @@ Context:
             {% with function = class.all_members["__init__"] %}
               {%+ filter highlight(language="python", inline=True) %}
                 {{ class_name -}}
-                {%- include "type_parameters.html.jinja" with context -%}
+                {%- with obj = function -%}
+                  {%- include "type_parameters.html.jinja" with context -%}
+                {%- endwith -%}
                 {%- include "signature.html.jinja" with context -%}
               {% endfilter %}
             {% endwith %}
@@ -82,16 +84,18 @@ Context:
         {#- Signature block.
 
         This block renders the signature for the class.
+        A merged constructor uses its own type parameters.
+        Class type parameters are rendered only if there is no merged constructor.
         -#}
         {% if config.separate_signature %}
           {% if config.merge_init_into_class and "__init__" in class.all_members %}
             {% with function = class.all_members["__init__"] %}
-              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+              {% filter format_signature(function, config.line_length, crossrefs=config.signature_crossrefs) %}
                 {{ class.name }}
               {% endfilter %}
             {% endwith %}
           {% elif class.is_generic and config.show_signature_type_parameters %}
-            {% filter format_signature(none, config.line_length, crossrefs=config.signature_crossrefs, klass=class) %}
+            {% filter format_signature(class, config.line_length, crossrefs=config.signature_crossrefs) %}
               {{ class.name }}
             {% endfilter %}
           {% endif %}
