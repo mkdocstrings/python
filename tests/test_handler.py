@@ -279,6 +279,149 @@ def test_instance_attribute_local_value_crossref(handler: PythonHandler, signatu
     assert targets == (["str"] if signature_crossrefs else [])
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="requires PEP 695 syntax")
+@pytest.mark.parametrize("mkdocs_conf", [{"theme": "material"}, {"theme": "readthedocs"}], indirect=True)
+@pytest.mark.parametrize("separate_signature", [False, True])
+@pytest.mark.parametrize("show_type_parameters", [False, True])
+@pytest.mark.parametrize("merge_init", [False, True])
+def test_class_signature_type_parameters(
+    handler: PythonHandler,
+    separate_signature: bool,
+    show_type_parameters: bool,
+    merge_init: bool,
+) -> None:
+    """Show class type parameters only when rendering the class signature."""
+    code = """
+        class Box[T]:
+            pass
+
+        class Pair[T]:
+            def __init__(self, first: T, second: T):
+                pass
+    """
+    options = handler.get_options(
+        {
+            "merge_init_into_class": merge_init,
+            "separate_signature": separate_signature,
+            "show_root_full_path": False,
+            "show_root_heading": True,
+            "show_signature_type_parameters": show_type_parameters,
+            "show_source": False,
+        },
+    )
+
+    # An ordinary merged constructor has no type parameters of its own.
+    selector = ".doc-signature" if separate_signature else ".doc-heading"
+    with temporary_visited_module(code) as module:
+        box_html = bs4.BeautifulSoup(handler.render(module["Box"], options), "html.parser")
+        pair_html = bs4.BeautifulSoup(handler.render(module["Pair"], options), "html.parser")
+
+    box_signature = box_html.select_one(selector)
+    pair_signature = pair_html.select_one(selector)
+    for name, signature, constructor in (
+        ("Box", box_signature, ""),
+        ("Pair", pair_signature, "(first,second)" if merge_init else ""),
+    ):
+        type_parameters = "[T]" if show_type_parameters and not constructor else ""
+        if separate_signature and not (type_parameters or constructor):
+            assert signature is None
+        else:
+            assert signature is not None
+            assert signature.get_text(strip=True) == f"{name}{type_parameters}{constructor}"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="requires PEP 695 syntax")
+@pytest.mark.parametrize("mkdocs_conf", [{"theme": "material"}, {"theme": "readthedocs"}], indirect=True)
+@pytest.mark.parametrize("separate_signature", [False, True])
+@pytest.mark.parametrize("merge_init", [False, True])
+@pytest.mark.parametrize("generic_class", [False, True])
+def test_generic_constructor_type_parameters(
+    handler: PythonHandler,
+    separate_signature: bool,
+    merge_init: bool,
+    generic_class: bool,
+) -> None:
+    """Preserve a constructor's own type parameters when merging its signature."""
+    # The constructor's U is independent of the class's optional T.
+    class_type_parameters = "[T]" if generic_class else ""
+    code = f"""
+        class Box{class_type_parameters}:
+            def __init__[U](self, value: U):
+                pass
+    """
+    options = handler.get_options(
+        {
+            "members": ["__init__"],
+            "merge_init_into_class": merge_init,
+            "separate_signature": separate_signature,
+            "show_root_full_path": False,
+            "show_root_heading": True,
+            "show_signature_annotations": True,
+            "show_signature_type_parameters": True,
+            "show_source": False,
+        },
+    )
+
+    with temporary_visited_module(code) as module:
+        soup = bs4.BeautifulSoup(handler.render(module["Box"], options), "html.parser")
+
+    selector = ".doc-signature" if separate_signature else ".doc-heading"
+    signatures = [node.get_text(strip=True) for node in soup.select(selector)]
+    if merge_init:
+        assert signatures == ["Box[U](value:U)"]
+    else:
+        expected = [] if separate_signature and not generic_class else [f"Box{class_type_parameters}"]
+        assert signatures == [*expected, "__init__[U](value:U)"]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="requires PEP 695 syntax")
+@pytest.mark.parametrize("mkdocs_conf", [{"theme": "material"}], indirect=True)
+@pytest.mark.parametrize("separate_signature", [False, True])
+@pytest.mark.parametrize("overloads_only", [False, True])
+def test_merged_constructor_overload_type_parameters(
+    handler: PythonHandler,
+    separate_signature: bool,
+    overloads_only: bool,
+) -> None:
+    """Preserve each merged overload's type parameters in the Material theme."""
+    # Each overload and the implementation declare their own type parameter.
+    code = """
+        from typing import overload
+
+        class Box[T]:
+            @overload
+            def __init__[U](self, value: U): ...
+
+            @overload
+            def __init__[V](self, value: V, other: V): ...
+
+            def __init__[W](self, value: W, other: W | None = None):
+                pass
+    """
+    options = handler.get_options(
+        {
+            "merge_init_into_class": True,
+            "overloads_only": overloads_only,
+            "separate_signature": separate_signature,
+            "show_overloads": True,
+            "show_root_full_path": False,
+            "show_root_heading": True,
+            "show_signature_annotations": True,
+            "show_signature_type_parameters": True,
+            "show_source": False,
+        },
+    )
+
+    with temporary_visited_module(code) as module:
+        soup = bs4.BeautifulSoup(handler.render(module["Box"], options), "html.parser")
+
+    signatures = [node.get_text(strip=True) for node in soup.select(".doc-signature")]
+    expected = ["Box[U](value:U)", "Box[V](value:V,other:V)"]
+    if separate_signature and not overloads_only:
+        expected.append("Box[W](value:W,other:W|None=None)")
+    assert signatures == expected
+
+
 @pytest.mark.parametrize(
     ("handler", "merge_init_into_class"),
     [
