@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 <!-- insertion marker -->
+## [2.0.12](https://github.com/mkdocstrings/python/releases/tag/2.0.12) - 2026-12-21
+
+<small>[Compare with 2.0.11](https://github.com/mkdocstrings/python/compare/2.0.11...2.0.12)</small>
+
+### Bug Fixes
+
+- Render class type parameters in signatures ([988fc4e](https://github.com/mkdocstrings/python/commit/988fc4e2e3a39d27b9de998be5cf3b8f713783c0) by Rahul Kashyap). [Issue-350](https://github.com/mkdocstrings/python/issues/350), [PR-351](https://github.com/mkdocstrings/python/pull/351), Co-authored-by: Timothée Mazzucotelli <dev@pawamoy.fr>
+
 ## [2.0.11](https://github.com/mkdocstrings/python/releases/tag/2.0.11) - 2026-11-12
 
 <small>[Compare with 2.0.10](https://github.com/mkdocstrings/python/compare/2.0.10...2.0.11)</small>
