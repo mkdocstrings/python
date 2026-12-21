@@ -4208,7 +4208,7 @@ def do_format_code(code: str, line_length: int) -> str:
 do_format_signature(
     context: Context,
     callable_path: Markup,
-    function: Function,
+    function: Function | Class,
     line_length: int,
     *,
     annotations: bool | None = None,
@@ -4230,7 +4230,7 @@ Parameters:
 
 - ### **`function`**
 
-  (`Function`) – The function we render the signature of.
+  (`Function | Class`) – The function or class we render the signature of.
 
 - ### **`line_length`**
 
@@ -4255,7 +4255,7 @@ Source code in `src/mkdocstrings_handlers/python/_internal/rendering.py`
 def do_format_signature(
     context: Context,
     callable_path: Markup,
-    function: Function,
+    function: Function | Class,
     line_length: int,
     *,
     annotations: bool | None = None,
@@ -4266,7 +4266,7 @@ def do_format_signature(
     Parameters:
         context: Jinja context, passed automatically.
         callable_path: The path of the callable we render the signature of.
-        function: The function we render the signature of.
+        function: The function or class we render the signature of.
         line_length: The line length.
         annotations: Whether to show type annotations.
         crossrefs: Whether to cross-reference types in the signature.
@@ -4285,9 +4285,11 @@ def do_format_signature(
         new_context["config"] = replace(new_context["config"], show_signature_annotations=annotations)
 
     signature = type_params_template.render(context.parent, obj=function, signature=True)
-    signature += signature_template.render(new_context, function=function, signature=True)
-
-    signature = _format_signature(callable_path, signature, line_length)
+    if function.is_class:
+        signature = str(callable_path).strip() + signature
+    else:
+        signature += signature_template.render(new_context, function=function, signature=True)
+        signature = _format_signature(callable_path, signature, line_length)
     signature = str(
         env.filters["highlight"](
             Markup.escape(signature),
